@@ -57,9 +57,16 @@ class LabelPlusInput extends GenericUI {
         let pnl = this.inputPnl;
         let selectedList = getSelectedItemsText(pnl.chooseImageListBox);
         if (pnl.psdSourceTextBox.text.trim() !== "") {
-            return selectedList.map(item => ({
-                file: item.text, matched_file: psdFilename(item.text), index: item.index
-            }));
+            // ExtendScript 沒有 Array.map，必須用迴圈組清單
+            let arr: ImageInfo[] = [];
+            for (let i = 0; i < selectedList.length; i++) {
+                arr.push({
+                    file: selectedList[i].text,
+                    matched_file: psdFilename(selectedList[i].text),
+                    index: selectedList[i].index
+                });
+            }
+            return arr;
         }
         let fileList = getImageFilesListOfPath(pnl.sourceTextBox.text);
         let replaceImgSuffix = (pnl.replaceImgSuffixCheckBox.value) ? pnl.replaceImgSuffixTextbox.text : "";
