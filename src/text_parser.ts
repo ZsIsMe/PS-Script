@@ -4,6 +4,7 @@
 namespace LabelPlus {
 
 export interface LpLabel {
+    customStyles?: MeoCustomStyles;
     x: number;
     y: number;
     contents: string;
@@ -35,6 +36,7 @@ export interface MeoGroupInfo {
 }
 
 export interface MeoLabel {
+    customStyles?: MeoCustomStyles;
     index: number;
     groupId: number;
     x: number;
@@ -117,7 +119,8 @@ export function meoTextParser(path: string): LpFile | null
                     : "未知分組";
                 
                 // 修正：將空格替換為換行符（與原始Meo腳本一致，只替換第一個空格）
-                let processedText = meoLabel.text.replace(/\n/g, "\r");
+                let prepared = normalizedAnnotationInput(meoLabel.text, meoLabel.customStyles);
+                let processedText = prepared.text;
                 
                 let lpLabel: LpLabel = {
                     x: meoLabel.x,
@@ -131,7 +134,8 @@ export function meoTextParser(path: string): LpFile | null
                     color: meoLabel.color,
                     strokeColor: meoLabel["stroke-color"],
                     strokeWeight: meoLabel["stroke-weight"],
-                    rotation: meoLabel.rotation
+                    rotation: meoLabel.rotation,
+                    customStyles: prepared.custom
                 };
                 lpLabels.push(lpLabel);
                 

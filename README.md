@@ -123,3 +123,14 @@ node tests/psd_import.test.js
 勾選「居中對齊」時，譯文以文字自身邊界的中心對齊標記的 `(x, y)`；文字旋轉後仍保持此中心，描邊等圖層效果不參與中心計算。這項定位共用於 PSD 及一般圖源模式。
 
 如需在本機 Photoshop 驗證旋轉定位，先建置 `build/app.js`，再執行 `python tests/prepare_rotation_test.py`，並在 Photoshop 執行生成的 `build/rotation-test.jsx`。測試會建立及關閉臨時文檔，驗證橫排／直排、6 種角度、72／300 PPI 共 24 組，並在 `build/` 寫入 `rotation-results.json` 和修正前後對比 PNG。
+
+
+### Meo 著重號與注釋
+
+文字條目可附加 `customStyles.annotations`，保留原有 `transMap` 和正文。每段以原文 UTF-16 的 `start`（含）、`end`（不含）指定範圍。`type: "emphasis"` 加上逐字著重號，`type: "ruby", text: "CAMBRIDGE"` 加上小字。未知樣式忽略，沒有標註的文字沿用原匯入流程。
+
+匯入後，正文與標註保留在同一個可編輯文字圖層。注釋使用有效文字字級和字體，英文數字轉全形，以 `2.5 + 0.33 × 注釋字數 / 正文字數` 計算縮放。額外標註行與相鄰正文使用 `0.7 × 0.9` 和 `0.7 / 0.9` 倍行距。著重號採 Adobe Fan Heiti Std 的 `·`，排除半形文字、空白及 CJK 標點。重疊著重號與注釋分列，其他同列標註合併排列。範圍若跨行，注釋按有效正文比例分配一次。
+
+標註依 Meo 原文字元範圍運作。若匯入時的自訂文字替換改變原文，會記錄訊息並略過該框標註，避免標錯文字。CRLF 會轉成單個 Photoshop 換行並映射範圍。
+
+驗證指令 `node tests/annotations.test.js`。這些檢查含資料、行距與樣式規劃，Photoshop 實機效果另以隔離文件驗證。執行 `python3 tests/prepare_annotation_test.py` 準備 `build/annotations-test.jsx`，在 Photoshop 執行該檔會新建並關閉臨時文件，輸出 `build/annotations-result.png` 與 `build/annotations-report.json`。橫排標註和相鄰正文採 1.12 倍行距，保持旋轉後可讀。注釋縮放換算為實際 point size，使 Photoshop 的混合字級行正確排版。

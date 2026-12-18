@@ -17,6 +17,7 @@ interface Group {
 type GroupDict = { [key: string]: Group };
 
 interface LabelInfo {
+    customStyles?: MeoCustomStyles;
     index: number;
     x: number;
     y: number;
@@ -67,6 +68,7 @@ function importLabel(img: ImageInfo, label: LabelInfo): boolean
         newTextLayer(img.ws.doc, String(label.index), label.x, label.y, o);
     }
 
+    const sourceContents = label.contents;
     // 替换文本
     if (opts.textReplace) {
         for (let k = 0; k < textReplace.length; k++) {
@@ -163,6 +165,11 @@ function importLabel(img: ImageInfo, label: LabelInfo): boolean
         o.tsumePercent = opts.tsumePercent;
     }
 
+    o.customStyles = label.customStyles;
+    if (sourceContents !== label.contents && label.customStyles) {
+        log_err('Custom annotations skipped because import text replacement changed source offsets.');
+        o.customStyles = undefined;
+    }
     textLayer = newTextLayer(img.ws.doc, label.contents, label.x, label.y, o);
 
     // 执行动作,名称为分组名
@@ -285,7 +292,8 @@ function importImage(img: ImageInfo): boolean
             color: l.color,
             strokeColor: l.strokeColor,
             strokeWeight: l.strokeWeight,
-            rotation: l.rotation
+            rotation: l.rotation,
+            customStyles: l.customStyles
         };
         log("import label " + label_info.index + "...");
         importLabel(img, label_info);
@@ -889,6 +897,7 @@ export function importFiles(custom_opts: CustomOptions): boolean
 
 // 文本导入选项，参数为undefined时表示不设置该项
 interface TextInputOptions {
+    customStyles?: MeoCustomStyles;
     template?: ArtLayer;     // 文本图层模板
     font?: string;
     fontStyle?: string;      // "Regular" / "Bold" / "Italic" / "Bold Italic"
@@ -983,7 +992,7 @@ function applyStrokeLayerStyle(strokeColor: string, strokeWeightPx: number): voi
 }
 
 // 深複製 ActionDescriptor（保留所有屬性與型別，供修改 textStyleRange 使用）
-function cloneActionDescriptor(src: ActionDescriptor): ActionDescriptor
+export function cloneActionDescriptor(src: ActionDescriptor): ActionDescriptor
 {
     try {
         let stream = (<any>src).toStream();
@@ -1341,6 +1350,11 @@ function newTextLayer(doc: Document, text: string, x: number, y: number, topts: 
             doc.activeLayer = artLayerRef;
             applyCharStyleOverrides(text, rules, patternRules);
         }
+    }
+
+    if (topts.customStyles) {
+        doc.activeLayer = artLayerRef;
+        applyMeoAnnotations(text, topts.customStyles, String(textItemRef.direction) !== String(Direction.HORIZONTAL));
     }
 
     // 旋轉：在內容寫入後、描邊套用前進行；以圖層中心為錨點

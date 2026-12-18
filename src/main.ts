@@ -8,6 +8,7 @@
 /// <reference path="i18n.ts" />
 /// <reference path="version.ts" />
 /// <reference path="custom_options.ts" />
+/// <reference path="annotations.ts" />
 /// <reference path="importer.ts" />
 /// <reference path="text_parser.ts" />
 /// <reference path="common.ts" />
