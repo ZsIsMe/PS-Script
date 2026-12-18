@@ -31,6 +31,40 @@ const context = vm.createContext({
     ResampleMethod: { NONE: 'no-resample' },
     AntiAlias: { NONE: 'none', SHARP: 'sharp', CRISP: 'crisp', STRONG: 'strong', SMOOTH: 'smooth' },
 });
+// Model textKey and its style ranges. DOM setters alone do not update them in PS 2026.
+let activeTextLayer;
+class Descriptor {
+    putReference() {}
+    putObject(key, type, value) { this[key] = value; }
+    putList(key, value) { this[key] = value; }
+    putInteger(key, value) { this[key] = value; }
+    putBoolean(key, value) { this[key] = value; }
+    putDouble(key, value) { this[key] = value; }
+    getObjectValue(key) { return this[key]; }
+    getList(key) { return this[key]; }
+    getInteger(key) { return this[key]; }
+    toStream() { return JSON.stringify(this); }
+    fromStream(s) { Object.assign(this, JSON.parse(s)); }
+}
+class StyleList extends Array {
+    get count() { return this.length; }
+    getObjectValue(i) { return this[i]; }
+    putObject(type, value) { this.push(value); }
+}
+context.DialogModes = { NO: 0 };
+context.ActionDescriptor = Descriptor;
+context.ActionList = StyleList;
+context.ActionReference = class { putProperty() {} putEnumerated() {} };
+context.app.charIDToTypeID = context.app.stringIDToTypeID = id => id;
+context.app.executeActionGet = () => {
+    const range = Object.assign(new Descriptor(), { from: 0, to: activeTextLayer.textItem.contents.length,
+        textStyle: Object.assign(new Descriptor(), { inherited: true }) });
+    const textKey = Object.assign(new Descriptor(), { textStyleRange: new StyleList(range) });
+    return Object.assign(new Descriptor(), { textKey });
+};
+context.app.executeAction = (action, desc) => {
+    activeTextLayer.styles = desc['T   '].textStyleRange.map(range => range.textStyle);
+};
 vm.runInContext(code, context);
 const lp = context.LabelPlus;
 const api = lp.testWorkspace;
@@ -38,6 +72,11 @@ const api = lp.testWorkspace;
 function document(includeOriginals = true) {
     const doc = { layers: [], width: unit(1000), height: unit(2000), resolution: 300 };
     doc.resizeCalls = [];
+    let active;
+    Object.defineProperty(doc, 'activeLayer', {
+        get: () => active,
+        set: layer => { active = activeTextLayer = layer; },
+    });
     doc.resizeImage = (width, height, resolution, method) => {
         assert.equal(width, undefined);
         assert.equal(height, undefined);
@@ -118,6 +157,8 @@ for (const noLayerGroup of [false, true]) {
     assert.equal(copy.layers[0].name, noLayerGroup ? '譯文' : 'translation');
     const text = noLayerGroup ? copy.layers[0] : copy.layers[0].layers[0];
     assert.equal(text.textItem.contents, '譯文');
+    assert.equal(text.styles[0].altligature, true);
+    assert.equal(text.styles[0].oldStyle, false);
     assert.equal(text.textItem.position[0].value, 250);
     assert.equal(text.textItem.position[1].value, 1500);
     assert.deepEqual(copy.layers.filter(l => originalLayers.includes(l)), originalLayers);
@@ -166,6 +207,41 @@ for (const ppi of [72, 144, 0, -300]) {
     assert.ok(ws.bgLayer);
     assert.ok(ws.overlayManualLayer);
     context.File = oldFile;
+}
+
+// OpenType is independent of the manual font override and only affects new translations.
+for (const psdSource of ['', 'psd']) {
+    for (const alternateLigatures of [false, true]) {
+        for (const oldStyle of [false, true]) {
+            api.setOptions(Object.assign(options(true), { psdSource, alternateLigatures, oldStyle, useMeoFontSize: true }));
+            const doc = document();
+            const ws = { doc, groups: { translation: {} }, pendingDelLayerList: [] };
+            assert.equal(api.importImage({ ws, labels: [{ ...labels[0], font: 'MeoFont' }] }), true);
+            const text = doc.layers.find(layer => layer.name === '譯文');
+            assert.equal(text.textItem.font, 'MeoFont');
+            assert.equal(text.styles[0].altligature, alternateLigatures);
+            assert.equal(text.styles[0].oldStyle, oldStyle);
+            assert.equal(text.styles[0].inherited, true);
+            for (const original of doc.layers.filter(layer => layer !== text)) {
+                assert.equal(original.styles, undefined);
+            }
+        }
+    }
+}
+
+// A tsume range between two ordinary runs must retain both OpenType flags.
+{
+    const opts = Object.assign(options(true), { tsumeChars: '「', tsumePercent: 80 });
+    delete opts.alternateLigatures;
+    delete opts.oldStyle;
+    api.setOptions(opts);
+    const doc = document();
+    const ws = { doc, groups: { translation: {} }, pendingDelLayerList: [] };
+    assert.equal(api.importImage({ ws, labels: [{ ...labels[0], contents: '甲「乙' }] }), true);
+    const styles = doc.layers.find(layer => layer.name === '甲「乙').styles;
+    assert.equal(styles.length, 3);
+    assert.equal(styles[1].mojiZume, 0.8);
+    assert.ok(styles.every(style => style.altligature === true && style.oldStyle === false));
 }
 
 // All anti-alias choices apply to new text in either mode; disabled settings remain unset.
@@ -254,6 +330,8 @@ function panel() {
 const settingsUi = new lp.TestInput();
 delete settingsUi.opts.ppi;
 delete settingsUi.opts.antiAlias;
+delete settingsUi.opts.alternateLigatures;
+delete settingsUi.opts.oldStyle;
 settingsUi.createFontPanel = font => {
     font.label = {};
     font.family = panel();
@@ -268,6 +346,13 @@ assert.equal(outputPanel.setPPICheckBox.value, true);
 assert.equal(outputPanel.ppiTextBox.text, '72');
 assert.equal(stylePanel.setAntiAliasCheckBox.value, false);
 assert.equal(stylePanel.antiAliasList.selection.index, 4);
+assert.equal(stylePanel.alternateLigatures.value, true);
+assert.equal(stylePanel.oldStyle.value, false);
+assert.ok(stylePanel.alternateLigatures.bounds[1] > stylePanel.font.bounds[3]);
+assert.equal(stylePanel.oldStyle.bounds[1], stylePanel.alternateLigatures.bounds[1]);
+assert.ok(stylePanel.oldStyle.bounds[3] < stylePanel.antiAliasList.bounds[1]);
+stylePanel.alternateLigatures.value = false;
+stylePanel.oldStyle.value = true;
 outputPanel.ppiTextBox.text = '144';
 stylePanel.setAntiAliasCheckBox.value = true;
 stylePanel.antiAliasList.selection = 2;
@@ -289,12 +374,14 @@ settingsUi.uiOutputPanel(restoredOutput);
 settingsUi.uiStylePanel(restoredStyle);
 assert.equal(restoredOutput.setPPICheckBox.value, false);
 assert.equal(restoredOutput.ppiTextBox.text, '144');
+assert.equal(restoredStyle.alternateLigatures.value, false);
+assert.equal(restoredStyle.oldStyle.value, true);
 assert.equal(restoredStyle.setAntiAliasCheckBox.value, false);
 assert.equal(restoredStyle.antiAliasList.selection.index, 2);
 outputPanel.setPPICheckBox.value = true;
 outputPanel.ppiTextBox.text = '72.5';
 assert.equal(outputPicker(saved, true), null);
 assert.ok(outputPanel.children.every(child => child.bounds[3] <= 191));
-assert.ok(stylePanel.children.every(child => child.bounds[3] <= 243));
+assert.ok(stylePanel.children.every(child => child.bounds[3] <= 284));
 
-console.log('Import checks passed: PSD and image/overlay modes, PPI controls, anti-alias choices, saved settings, and UI bounds.');
+console.log('Import checks passed: PSD and image/overlay modes, PPI controls, OpenType, anti-alias choices, saved settings, and UI bounds.');

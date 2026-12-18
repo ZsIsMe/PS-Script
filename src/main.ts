@@ -38,7 +38,7 @@ class LabelPlusInput extends GenericUI {
         this.saveIni = false;
         this.hasBorder = false;
         this.settingsPanel = false;
-        this.winRect = { x: 200, y: 200, w: 875, h: 720 };
+        this.winRect = { x: 200, y: 200, w: 875, h: 810 };
         this.center = true;
         this.title = I18n.APP_NAME + " " + VERSION;
         this.notesSize = 0;
@@ -458,7 +458,7 @@ class LabelPlusInput extends GenericUI {
         yy += 23;
 
         // selct img（listbox 高度需為「塗白文件夾」等多出的列預留空間，避免底部提示被擠壓）
-        let listBoxH = 200;
+        let listBoxH = 375;
         yOfs = yy;
         pnl.chooseImageLabel = pnl.add('statictext', [xx, yy, xx + 150, yy + 20], I18n.LABEL_SELECT_IMG);
         yy += 23;
@@ -759,6 +759,15 @@ class LabelPlusInput extends GenericUI {
             yy += 25;
         }
 
+        // These also apply when the font comes from Meo or a template.
+        yy += 5;
+        pnl.add('statictext', [xx, yy, xx + 95, yy + 20], 'OpenType');
+        pnl.alternateLigatures = pnl.add('checkbox', [xx + 105, yy, xx + 215, yy + 20], I18n.CHECKBOX_ALTERNATE_LIGATURES);
+        pnl.oldStyle = pnl.add('checkbox', [xx + 225, yy, xx + 325, yy + 20], I18n.CHECKBOX_OLD_STYLE);
+        pnl.alternateLigatures.value = this.opts.alternateLigatures !== false;
+        pnl.oldStyle.value = this.opts.oldStyle === true;
+        yy += 27;
+
         // Anti-alias applies only to newly imported translation text.
         pnl.setAntiAliasCheckBox = pnl.add('checkbox', [xx, yy, xx + 100, yy + 20], I18n.CHECKBOX_SET_ANTI_ALIAS);
         pnl.antiAliasList = pnl.add('dropdownlist', [xx + 105, yy - 1, xx + 205, yy + 21], I18n.LIST_ANTI_ALIAS_ITEMS);
@@ -919,6 +928,8 @@ class LabelPlusInput extends GenericUI {
                     )
                 );
             opts.docTemplateCustomPath = pnl.docTemplatePnl.customTemplateTextbox.text;
+            opts.alternateLigatures = pnl.alternateLigatures.value;
+            opts.oldStyle = pnl.oldStyle.value;
             let aliasValue = pnl.antiAliasList.selection.index + 1;
             opts.antiAlias = pnl.setAntiAliasCheckBox.value ? aliasValue : -aliasValue;
             if (pnl.setFontCheckBox.value) {
@@ -1103,7 +1114,7 @@ class LabelPlusInput extends GenericUI {
         yy += 60;
 
         // input options
-        this.inputPnl = pnl.add('panel', [xx, yy, xx + 355, yy + 420]);
+        this.inputPnl = pnl.add('panel', [xx, yy, xx + 355, yy + 605]);
         ret = this.uiInputPanel(this.inputPnl);
         this.addToPickerList(ret.getOption);
         xx += 365;
@@ -1119,10 +1130,10 @@ class LabelPlusInput extends GenericUI {
         yy += 201;
 
         // style
-        this.stylePnl = pnl.add('panel', [xx, yy, xx + 480, yy + 243]);
+        this.stylePnl = pnl.add('panel', [xx, yy, xx + 480, yy + 284]);
         ret = this.uiStylePanel(this.stylePnl);
         this.addToPickerList(ret.getOption);
-        yy += 253;
+        yy += 294;
 
         // automation
         this.automationPnl = pnl.add('panel', [xx, yy, xx + 480, yy + 170]);

@@ -38,6 +38,8 @@ namespace I18n {
     export var CHECKBOX_REPLACE_IMG_SUFFIX: string = "替換圖片後綴名";
     export var CHECKBOX_RUN_ACTION: string = "執行動作:";
     export var CHECKBOX_NOT_CLOSE: string = "不關閉文件";
+    export var CHECKBOX_ALTERNATE_LIGATURES = "自由連字";
+    export var CHECKBOX_OLD_STYLE = "舊樣式";
     export var CHECKBOX_SET_FONT: string = "字體";
     export var CHECKBOX_SET_LEADING: string = "行距";
     export var CHECKBOX_SET_PPI: string = "設定輸出PPI";

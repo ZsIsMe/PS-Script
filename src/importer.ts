@@ -165,6 +165,8 @@ function importLabel(img: ImageInfo, label: LabelInfo): boolean
         o.tsumePercent = opts.tsumePercent;
     }
 
+    o.alternateLigatures = opts.alternateLigatures !== false;
+    o.oldStyle = opts.oldStyle === true;
     o.customStyles = label.customStyles;
     if (sourceContents !== label.contents && label.customStyles) {
         log_err('Custom annotations skipped because import text replacement changed source offsets.');
@@ -897,6 +899,8 @@ export function importFiles(custom_opts: CustomOptions): boolean
 
 // 文本导入选项，参数为undefined时表示不设置该项
 interface TextInputOptions {
+    alternateLigatures?: boolean;
+    oldStyle?: boolean;
     customStyles?: MeoCustomStyles;
     template?: ArtLayer;     // 文本图层模板
     font?: string;
@@ -1140,10 +1144,10 @@ function collectPatternStyleRanges(text: string, rules: PatternStyleRule[]): Sty
 //
 // 實作策略：透過 ActionManager 讀取 textKey → 取出 textStyleRange[0] 的預設樣式 →
 // 重建 textStyleRange 列表，命中的字符或片段獨立成 range 並套用對應 mutate
-function applyCharStyleOverrides(text: string, rules: CharStyleRule[], patternRules?: PatternStyleRule[]): void
+function applyCharStyleOverrides(text: string, rules: CharStyleRule[], patternRules: PatternStyleRule[], options: TextInputOptions): void
 {
     if (!text) return;
-    if ((!rules || rules.length === 0) && (!patternRules || patternRules.length === 0)) return;
+    const hasOpenType = options.alternateLigatures !== undefined || options.oldStyle !== undefined;
 
     // 片段規則優先保留完整 range，避免直排內橫排被拆成單字符。
     let ranges: StyleOverrideRange[] = collectPatternStyleRanges(text, patternRules || []);
@@ -1169,7 +1173,7 @@ function applyCharStyleOverrides(text: string, rules: CharStyleRule[], patternRu
             ranges.push({from: i, to: i + 1, mutators: muts});
         }
     }
-    if (ranges.length === 0) return;
+    if (!hasOpenType && ranges.length === 0) return;
     ranges.sort((a, b) => {
         return a.from - b.from;
     });
@@ -1193,6 +1197,9 @@ function applyCharStyleOverrides(text: string, rules: CharStyleRule[], patternRu
             r.putInteger(sTID("from"), from);
             r.putInteger(sTID("to"), to);
             let style = cloneActionDescriptor(baseStyle);
+            // Photoshop 2026 ignores the corresponding TextItem setters.
+            if (options.alternateLigatures !== undefined) style.putBoolean(sTID("altligature"), options.alternateLigatures);
+            if (options.oldStyle !== undefined) style.putBoolean(sTID("oldStyle"), options.oldStyle);
             for (let i = 0; i < mutators.length; i++) {
                 mutators[i](style);
             }
@@ -1346,9 +1353,9 @@ function newTextLayer(doc: Document, text: string, x: number, y: number, topts: 
                 }
             });
         }
-        if (rules.length > 0 || patternRules.length > 0) {
+        if (rules.length > 0 || patternRules.length > 0 || topts.alternateLigatures !== undefined || topts.oldStyle !== undefined) {
             doc.activeLayer = artLayerRef;
-            applyCharStyleOverrides(text, rules, patternRules);
+            applyCharStyleOverrides(text, rules, patternRules, topts);
         }
     }
 

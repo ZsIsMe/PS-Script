@@ -38,6 +38,8 @@ export class CustomOptions {
 
     outputType: OptionOutputType = OptionOutputType.PSD; // output image file type
     ppi: number = 72; // positive = enabled; negative = disabled but remember the value; 0 = disabled
+    alternateLigatures: boolean = true;
+    oldStyle: boolean = false;
     antiAlias: number = 0; // 0 = unset; 1..5 = None/Sharp/Crisp/Strong/Smooth; negative = disabled but remembered
     ignoreNoLabelImg: boolean = false; // ignore images with no label
     noLayerGroup: boolean = false; // do not create group in document for text layers
